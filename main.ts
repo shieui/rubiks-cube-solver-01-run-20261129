@@ -1,0 +1,36 @@
+// Entry point: solve one set of 10 cubes in a single run.
+//   node /bot/main.ts
+// Reads /input/<id>/cube.txt (or $MAKEFUN_INPUT_DIR), writes
+// /output/<id>/solution.txt (or $MAKEFUN_OUTPUT_DIR), creating the
+// directories. Node built-ins only; no network, no clock, no randomness:
+// the whole set shares one fixed NODE budget, split across the cubes with
+// unspent budget carried forward by counting nodes, so two runs on the same
+// set produce byte-identical output.
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Cube, moveName } from './cube.mjs';
+import { initTables } from './coords.mjs';
+import { solveCube } from './solver.mjs';
+
+const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
+const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+/** Fixed total node budget for the whole set of 10 cubes. At the measured
+ *  ~24M nodes/s this is about 25 s of search plus ~1 s of table building,
+ *  well inside the 60 s wall with margin for a slower grader CPU. */
+const TOTAL_NODES = 600_000_000;
+
+initTables();
+const ids = readdirSync(I).sort();
+const perCube = Math.floor(TOTAL_NODES / ids.length);
+let carry = 0;
+for (const id of ids) {
+  const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
+  if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
+  const allowance = perCube + carry;
+  const { moves, nodes } = solveCube(cube, allowance);
+  carry = allowance - nodes;
+  if (carry < 0) carry = 0;
+  mkdirSync(join(O, id), { recursive: true });
+  writeFileSync(join(O, id, 'solution.txt'), (moves ?? []).map(moveName).join(' ') + '\n');
+}
