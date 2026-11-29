@@ -25,7 +25,11 @@ const ids = readdirSync(I).sort();
 const perCube = Math.floor(TOTAL_NODES / ids.length);
 let carry = 0;
 for (const id of ids) {
-  const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
+  const facelets = readFileSync(join(I, id, 'cube.txt'), 'utf8').trim();
+  if (!/^[URFDLB]{54}$/.test(facelets)) {
+    throw new Error(`${id}/cube.txt is not a 54-character facelet string over URFDLB: ${JSON.stringify(facelets.slice(0, 60))}`);
+  }
+  const cube = Cube.fromFacelets(facelets);
   if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
   const allowance = perCube + carry;
   const { moves, nodes } = solveCube(cube, allowance);
